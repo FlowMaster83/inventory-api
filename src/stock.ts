@@ -1,4 +1,4 @@
-import { eq, sql } from "drizzle-orm";
+import { and, eq, gte, sql } from "drizzle-orm";
 import type { Db } from "./db/client.js";
 import { products, stockMovements } from "./db/schema.js";
 import type { WorkerView } from "./workers.js";
@@ -64,6 +64,56 @@ export function recordReceipt(
       id: row!.id,
       productId,
       type: "receipt",
+      quantity: quantityMilli / 1000,
+      worker: { id: worker.id, username: worker.username },
+      createdAt: row!.createdAt.toISOString(),
+    };
+  });
+}
+
+/**
+ * Lowers stock and stores the write-off in one transaction. The stock check is
+ * part of the UPDATE, so nothing can come between the check and the change.
+ * Returns "not_found" when no product has this id, and "insufficient_stock"
+ * when the quantity is above the stock. Nothing is stored in both cases.
+ */
+export function recordWriteoff(
+  db: Db,
+  productId: number,
+  quantityMilli: number,
+  worker: WorkerView,
+  now: () => Date,
+): MovementView | "not_found" | "insufficient_stock" {
+  return db.transaction((tx) => {
+    const updated = tx
+      .update(products)
+      .set({ stockMilli: sql`${products.stockMilli} - ${quantityMilli}` })
+      .where(and(eq(products.id, productId), gte(products.stockMilli, quantityMilli)))
+      .returning({ id: products.id })
+      .all();
+    if (updated.length === 0) {
+      const exists = tx
+        .select({ id: products.id })
+        .from(products)
+        .where(eq(products.id, productId))
+        .get();
+      return exists ? "insufficient_stock" : "not_found";
+    }
+    const [row] = tx
+      .insert(stockMovements)
+      .values({
+        productId,
+        type: "writeoff",
+        quantityMilli,
+        workerId: worker.id,
+        createdAt: now(),
+      })
+      .returning()
+      .all();
+    return {
+      id: row!.id,
+      productId,
+      type: "writeoff",
       quantity: quantityMilli / 1000,
       worker: { id: worker.id, username: worker.username },
       createdAt: row!.createdAt.toISOString(),

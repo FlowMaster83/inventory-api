@@ -7,7 +7,7 @@ import {
   parseRename,
   renameProduct,
 } from "../products.js";
-import { parseQuantityMilli, recordReceipt } from "../stock.js";
+import { parseQuantityMilli, recordReceipt, recordWriteoff } from "../stock.js";
 
 export interface ProductsOptions {
   now: () => Date;
@@ -64,6 +64,26 @@ export function productsRouter(db: Db, options: ProductsOptions): Router {
       return;
     }
     res.status(201).json(movement);
+  });
+
+  router.post("/products/:id/writeoffs", express.json(), (req, res) => {
+    const rawId = req.params.id;
+    const id = Number(rawId);
+    const quantityMilli = parseQuantityMilli(req.body);
+    if (!/^[1-9]\d*$/.test(rawId) || !Number.isSafeInteger(id) || quantityMilli === undefined) {
+      res.status(400).json({ error: "bad_request" });
+      return;
+    }
+    const result = recordWriteoff(db, id, quantityMilli, req.worker!, options.now);
+    if (result === "not_found") {
+      res.status(404).json({ error: "not_found" });
+      return;
+    }
+    if (result === "insufficient_stock") {
+      res.status(409).json({ error: "insufficient_stock" });
+      return;
+    }
+    res.status(201).json(result);
   });
 
   return router;
