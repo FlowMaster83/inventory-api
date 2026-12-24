@@ -7,6 +7,7 @@ import type { Db } from "./db/client.js";
 import { authenticate } from "./auth/middleware.js";
 import { authRouter } from "./routes/auth.js";
 import { healthRouter } from "./routes/health.js";
+import { workersRouter } from "./routes/workers.js";
 
 const notFound: RequestHandler = (_req, res) => {
   res.status(404).json({ error: "not_found" });
@@ -43,6 +44,7 @@ export function createApp(db: Db, options: AppOptions = {}) {
       secureCookies: options.secureCookies ?? false,
     }),
   );
+  app.use(workersRouter(db, { now }));
   options.mount?.(app);
   app.use(notFound);
   app.use(internalError);

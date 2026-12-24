@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import type { Db } from "./db/client.js";
-import { workers } from "./db/schema.js";
+import { sessions, workers } from "./db/schema.js";
 import { MIN_PASSWORD_LENGTH, hashPassword } from "./auth/password.js";
 
 export const ROLES = ["admin", "storekeeper"] as const;
@@ -82,6 +82,25 @@ export async function createWorker(
 
 function usernameTaken(): WorkerError {
   return new WorkerError("username_taken", "This username is already taken.");
+}
+
+/**
+ * Sets a worker inactive and deletes all their sessions.
+ * Returns false when the id is unknown. Deactivating twice is not an error.
+ * The worker row stays in the database. There is no undo.
+ */
+export function deactivateWorker(db: Db, id: number): boolean {
+  return db.transaction((tx) => {
+    const [row] = tx
+      .update(workers)
+      .set({ active: false })
+      .where(eq(workers.id, id))
+      .returning({ id: workers.id })
+      .all();
+    if (!row) return false;
+    tx.delete(sessions).where(eq(sessions.workerId, id)).run();
+    return true;
+  });
 }
 
 export function findWorkerByUsername(db: Db, username: string) {
