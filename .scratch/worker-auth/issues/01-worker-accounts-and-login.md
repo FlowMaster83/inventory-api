@@ -1,6 +1,6 @@
 # 01: Worker accounts, first admin and login
 
-Status: ready-for-agent
+Status: done
 
 Blocked by: None (can start immediately)
 
