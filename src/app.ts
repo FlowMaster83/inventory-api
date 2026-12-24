@@ -1,8 +1,10 @@
 import express, {
+  type Express,
   type ErrorRequestHandler,
   type RequestHandler,
 } from "express";
 import type { Db } from "./db/client.js";
+import { authenticate } from "./auth/middleware.js";
 import { authRouter } from "./routes/auth.js";
 import { healthRouter } from "./routes/health.js";
 
@@ -26,17 +28,22 @@ export interface AppOptions {
   now?: () => Date;
   /** Adds `Secure` to the session cookie. */
   secureCookies?: boolean;
+  /** Adds routes after the authentication middleware. Tests use it. */
+  mount?: (app: Express) => void;
 }
 
 export function createApp(db: Db, options: AppOptions = {}) {
+  const now = options.now ?? (() => new Date());
   const app = express();
+  app.use(authenticate(db, now));
   app.use(healthRouter(db));
   app.use(
     authRouter(db, {
-      now: options.now ?? (() => new Date()),
+      now,
       secureCookies: options.secureCookies ?? false,
     }),
   );
+  options.mount?.(app);
   app.use(notFound);
   app.use(internalError);
   return app;

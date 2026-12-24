@@ -1,7 +1,8 @@
 import { createHash, randomBytes } from "node:crypto";
 import { and, eq, lte } from "drizzle-orm";
 import type { Db } from "../db/client.js";
-import { sessions } from "../db/schema.js";
+import { sessions, workers } from "../db/schema.js";
+import type { WorkerView } from "../workers.js";
 
 export const SESSION_LIFETIME_SECONDS = 7 * 24 * 60 * 60;
 
@@ -28,4 +29,35 @@ export function deleteExpiredSessions(db: Db, workerId: number, now: Date): void
   db.delete(sessions)
     .where(and(eq(sessions.workerId, workerId), lte(sessions.expiresAt, now)))
     .run();
+}
+
+/**
+ * Finds the worker of a valid session by the raw token.
+ * An expired session is deleted here. A deactivated worker has no valid session.
+ */
+export function findSessionWorker(
+  db: Db,
+  token: string,
+  now: Date,
+): WorkerView | undefined {
+  const row = db
+    .select({
+      sessionId: sessions.id,
+      expiresAt: sessions.expiresAt,
+      id: workers.id,
+      username: workers.username,
+      role: workers.role,
+      active: workers.active,
+    })
+    .from(sessions)
+    .innerJoin(workers, eq(sessions.workerId, workers.id))
+    .where(eq(sessions.tokenHash, hashToken(token)))
+    .get();
+  if (!row) return undefined;
+  if (row.expiresAt <= now) {
+    db.delete(sessions).where(eq(sessions.id, row.sessionId)).run();
+    return undefined;
+  }
+  if (!row.active) return undefined;
+  return { id: row.id, username: row.username, role: row.role };
 }

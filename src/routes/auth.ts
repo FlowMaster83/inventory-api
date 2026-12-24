@@ -42,5 +42,10 @@ export function authRouter(db: Db, options: AuthOptions): Router {
     });
   });
 
+  router.get("/auth/me", (req, res) => {
+    // `authenticate` has already rejected requests without a session.
+    res.status(200).json(req.worker);
+  });
+
   return router;
 }
