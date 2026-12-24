@@ -1,6 +1,6 @@
 # Glossary
 
-Domain terms (product, stock movement) are added when the features that need them are designed.
+Domain terms are added when the features that need them are designed.
 
 ## Worker
 
@@ -34,3 +34,35 @@ An endpoint that needs no session. Only `GET /health` and `POST /auth/login` are
 ## Health check
 
 The unauthenticated `GET /health` endpoint. It runs `SELECT 1` against the database. It returns `200 {"status":"ok"}` when the database answers and `503 {"status":"error"}` when it does not. It shows that the server and its database both work.
+
+## Product
+
+An item kept in the warehouse. A product has a `name`, a unique `sku` (case-insensitive) and a `unit`. `sku` and `unit` cannot change after creation. Only `name` can be changed. A product is never deleted, because stock movements refer to it.
+
+## SKU
+
+The article number of a product (Ukrainian: артикул). 1–40 characters, no spaces. It is unique without regard to case.
+
+## Unit
+
+The unit of measure of a product, for example `pcs`, `kg`, `m`. Free text of 1–16 characters. All quantities of the product are in this unit.
+
+## Stock
+
+The current quantity of one product in the warehouse. It is never negative. It is stored on the product and changes only through a stock movement. A new product has stock 0.
+
+## Stock movement
+
+An immutable record that stock of a product changed. It has a `type` (receipt or write-off), a positive `quantity`, the `worker` who recorded it and a server `createdAt` time. It is never changed or deleted. A mistake is corrected with an opposite movement.
+
+## Receipt
+
+A stock movement that adds stock. It is the only way to put a product into the warehouse, including the first stock of a new product.
+
+## Write-off
+
+A stock movement that removes stock. It is refused with `409 {"error":"insufficient_stock"}` when it is larger than the stock.
+
+## Quantity
+
+A number with at most 3 digits after the decimal point. It must be above 0 and at most 1 000 000 for one movement. It is stored as an integer of thousandths.
