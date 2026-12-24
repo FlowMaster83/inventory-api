@@ -1,6 +1,6 @@
 # 02: Default-deny and current worker
 
-Status: ready-for-agent
+Status: done
 
 Blocked by: 01-worker-accounts-and-login
 
