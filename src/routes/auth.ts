@@ -1,8 +1,17 @@
 import express, { Router } from "express";
 import type { Db } from "../db/client.js";
 import { verifyAgainstDummy, verifyPassword } from "../auth/password.js";
-import { sessionCookie } from "../auth/cookies.js";
-import { createSession, deleteExpiredSessions } from "../auth/sessions.js";
+import {
+  SESSION_COOKIE,
+  clearedSessionCookie,
+  readCookie,
+  sessionCookie,
+} from "../auth/cookies.js";
+import {
+  createSession,
+  deleteExpiredSessions,
+  deleteSessionByToken,
+} from "../auth/sessions.js";
 import { findWorkerByUsername } from "../workers.js";
 
 export interface AuthOptions {
@@ -40,6 +49,14 @@ export function authRouter(db: Db, options: AuthOptions): Router {
       username: worker.username,
       role: worker.role,
     });
+  });
+
+  router.post("/auth/logout", (req, res) => {
+    // `authenticate` has already checked that the cookie holds a valid session.
+    const token = readCookie(req.headers.cookie, SESSION_COOKIE);
+    if (token) deleteSessionByToken(db, token);
+    res.setHeader("Set-Cookie", clearedSessionCookie(options.secureCookies));
+    res.status(204).end();
   });
 
   router.get("/auth/me", (req, res) => {

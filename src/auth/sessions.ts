@@ -24,6 +24,11 @@ export function createSession(db: Db, workerId: number, now: Date): string {
   return token;
 }
 
+/** Deletes the one session that belongs to the raw token. */
+export function deleteSessionByToken(db: Db, token: string): void {
+  db.delete(sessions).where(eq(sessions.tokenHash, hashToken(token))).run();
+}
+
 /** Deletes the sessions of one worker that are expired at `now`. */
 export function deleteExpiredSessions(db: Db, workerId: number, now: Date): void {
   db.delete(sessions)
