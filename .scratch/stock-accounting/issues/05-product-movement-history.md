@@ -4,7 +4,7 @@
 
 **Blocked by:** 04-record-writeoff
 
-**Status:** ready-for-agent
+**Status:** done
 
 Spec: `.scratch/stock-accounting/spec.md`. Terms: Stock movement in `GLOSSARY.md`.
 
