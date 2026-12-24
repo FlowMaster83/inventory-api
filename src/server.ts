@@ -7,6 +7,6 @@ const config = loadConfig();
 const db = createDb(config.databaseUrl);
 runMigrations(db);
 
-createApp(db).listen(config.port, () => {
+createApp(db, { secureCookies: config.secureCookies }).listen(config.port, () => {
   console.log(`Listening on port ${config.port}`);
 });

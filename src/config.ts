@@ -1,6 +1,8 @@
 export interface Config {
   port: number;
   databaseUrl: string;
+  /** The session cookie gets the `Secure` flag. True when NODE_ENV=production. */
+  secureCookies: boolean;
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
@@ -11,5 +13,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   return {
     port,
     databaseUrl: env.DATABASE_URL ?? "./data/inventory.db",
+    secureCookies: env.NODE_ENV === "production",
   };
 }
