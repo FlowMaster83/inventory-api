@@ -1,6 +1,6 @@
 # 04: Admin manages workers
 
-Status: ready-for-agent
+Status: done
 
 Blocked by: 02-default-deny-and-me
 
