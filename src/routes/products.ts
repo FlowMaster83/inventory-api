@@ -7,6 +7,7 @@ import {
   parseRename,
   renameProduct,
 } from "../products.js";
+import { parseQuantityMilli, recordReceipt } from "../stock.js";
 
 export interface ProductsOptions {
   now: () => Date;
@@ -47,6 +48,22 @@ export function productsRouter(db: Db, options: ProductsOptions): Router {
       return;
     }
     res.json(product);
+  });
+
+  router.post("/products/:id/receipts", express.json(), (req, res) => {
+    const rawId = req.params.id;
+    const id = Number(rawId);
+    const quantityMilli = parseQuantityMilli(req.body);
+    if (!/^[1-9]\d*$/.test(rawId) || !Number.isSafeInteger(id) || quantityMilli === undefined) {
+      res.status(400).json({ error: "bad_request" });
+      return;
+    }
+    const movement = recordReceipt(db, id, quantityMilli, req.worker!, options.now);
+    if (!movement) {
+      res.status(404).json({ error: "not_found" });
+      return;
+    }
+    res.status(201).json(movement);
   });
 
   return router;

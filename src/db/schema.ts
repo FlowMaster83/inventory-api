@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import {
   check,
+  index,
   integer,
   sqliteTable,
   text,
@@ -47,4 +48,26 @@ export const products = sqliteTable(
     createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
   },
   (t) => [check("products_stock_milli_check", sql`${t.stockMilli} >= 0`)],
+);
+
+export const stockMovements = sqliteTable(
+  "stock_movements",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    productId: integer("product_id")
+      .notNull()
+      .references(() => products.id),
+    type: text("type", { enum: ["receipt", "writeoff"] }).notNull(),
+    /** Quantity in thousandths of a unit (ADR-0004). Always above 0. */
+    quantityMilli: integer("quantity_milli").notNull(),
+    workerId: integer("worker_id")
+      .notNull()
+      .references(() => workers.id),
+    createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
+  },
+  (t) => [
+    check("stock_movements_type_check", sql`${t.type} in ('receipt', 'writeoff')`),
+    check("stock_movements_quantity_milli_check", sql`${t.quantityMilli} > 0`),
+    index("stock_movements_product_id_idx").on(t.productId, t.id),
+  ],
 );

@@ -22,6 +22,13 @@
       "when": 1798091153164,
       "tag": "0002_products",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1798091924774,
+      "tag": "0003_stock_movements",
+      "breakpoints": true
     }
   ]
 }
