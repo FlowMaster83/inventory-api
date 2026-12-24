@@ -4,7 +4,7 @@
 
 **Blocked by:** 01-create-and-list-products
 
-**Status:** ready-for-agent
+**Status:** done
 
 Spec: `.scratch/stock-accounting/spec.md`.
 
