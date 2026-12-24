@@ -23,6 +23,12 @@ Build the skeleton first. Then build features one by one, each in this order: gr
 - Name the ticket in its commits by number and slug, for example `01-register`. If the tracker is GitHub Issues, use the issue number instead.
 - `done` is a lifecycle status. It is not one of the triage labels in `docs/agents/triage-labels.md`.
 
+## Finished features
+
+- A feature is finished when every ticket in `.scratch/<feature>/issues/` has `Status: done`.
+- Do not read the spec or the tickets of a finished feature, unless the user asks for them by name. Use `GLOSSARY.md`, `docs/adr/` and the code instead.
+- Do not move, rename or delete the folder of a finished feature. The mentor reviews these files.
+
 ## Agent skills
 
 ### Issue tracker
