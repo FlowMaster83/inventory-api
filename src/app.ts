@@ -7,6 +7,7 @@ import type { Db } from "./db/client.js";
 import { authenticate } from "./auth/middleware.js";
 import { authRouter } from "./routes/auth.js";
 import { healthRouter } from "./routes/health.js";
+import { productsRouter } from "./routes/products.js";
 import { workersRouter } from "./routes/workers.js";
 
 const notFound: RequestHandler = (_req, res) => {
@@ -45,6 +46,7 @@ export function createApp(db: Db, options: AppOptions = {}) {
     }),
   );
   app.use(workersRouter(db, { now }));
+  app.use(productsRouter(db, { now }));
   options.mount?.(app);
   app.use(notFound);
   app.use(internalError);

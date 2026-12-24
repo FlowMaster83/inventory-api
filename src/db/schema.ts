@@ -32,3 +32,19 @@ export const sessions = sqliteTable("sessions", {
   createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
   expiresAt: integer("expires_at", { mode: "timestamp_ms" }).notNull(),
 });
+
+export const products = sqliteTable(
+  "products",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    name: text("name").notNull(),
+    sku: text("sku").notNull(),
+    /** `sku` in lower case. Computed in code, because SQLite `lower()` only knows ASCII. */
+    skuLower: text("sku_lower").notNull().unique(),
+    unit: text("unit").notNull(),
+    /** Current stock in thousandths of a unit (ADR-0004). */
+    stockMilli: integer("stock_milli").notNull().default(0),
+    createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
+  },
+  (t) => [check("products_stock_milli_check", sql`${t.stockMilli} >= 0`)],
+);
