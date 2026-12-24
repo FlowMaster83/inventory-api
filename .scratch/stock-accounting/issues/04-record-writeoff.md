@@ -4,7 +4,7 @@
 
 **Blocked by:** 03-record-receipt
 
-**Status:** ready-for-agent
+**Status:** done
 
 Spec: `.scratch/stock-accounting/spec.md`. Terms: Write-off, Stock in `GLOSSARY.md`. Data decisions: ADR-0004.
 
