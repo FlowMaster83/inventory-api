@@ -1,6 +1,6 @@
 # 03: Logout and many sessions
 
-Status: ready-for-agent
+Status: done
 
 Blocked by: 02-default-deny-and-me
 
