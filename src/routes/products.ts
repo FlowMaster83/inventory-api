@@ -1,6 +1,12 @@
 import express, { Router } from "express";
 import type { Db } from "../db/client.js";
-import { createProduct, listProducts, parseNewProduct } from "../products.js";
+import {
+  createProduct,
+  listProducts,
+  parseNewProduct,
+  parseRename,
+  renameProduct,
+} from "../products.js";
 
 export interface ProductsOptions {
   now: () => Date;
@@ -25,6 +31,22 @@ export function productsRouter(db: Db, options: ProductsOptions): Router {
 
   router.get("/products", (_req, res) => {
     res.json(listProducts(db));
+  });
+
+  router.patch("/products/:id", express.json(), (req, res) => {
+    const rawId = req.params.id;
+    const id = Number(rawId);
+    const name = parseRename(req.body);
+    if (!/^[1-9]\d*$/.test(rawId) || !Number.isSafeInteger(id) || name === undefined) {
+      res.status(400).json({ error: "bad_request" });
+      return;
+    }
+    const product = renameProduct(db, id, name);
+    if (!product) {
+      res.status(404).json({ error: "not_found" });
+      return;
+    }
+    res.json(product);
   });
 
   return router;

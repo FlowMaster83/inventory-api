@@ -1,4 +1,5 @@
 import type { Db } from "./db/client.js";
+import { eq } from "drizzle-orm";
 import { products } from "./db/schema.js";
 
 export interface ProductView {
@@ -71,6 +72,27 @@ export function listProducts(db: Db): ProductView[] {
 const MAX_NAME = 120;
 const MAX_SKU = 40;
 const MAX_UNIT = 16;
+
+/** Renames a product. Returns undefined when no product has this id. */
+export function renameProduct(db: Db, id: number, name: string): ProductView | undefined {
+  const [row] = db.update(products).set({ name }).where(eq(products.id, id)).returning().all();
+  return row ? toView(row) : undefined;
+}
+
+/**
+ * Checks a rename body. Returns the trimmed name, or undefined when the body is
+ * invalid: any key other than `name`, wrong type, empty or too long name.
+ */
+export function parseRename(body: unknown): string | undefined {
+  if (typeof body !== "object" || body === null || Array.isArray(body)) return undefined;
+  const keys = Object.keys(body);
+  if (keys.length !== 1 || keys[0] !== "name") return undefined;
+  const { name } = body as Record<string, unknown>;
+  if (typeof name !== "string") return undefined;
+  const trimmed = name.trim();
+  if (trimmed === "" || trimmed.length > MAX_NAME) return undefined;
+  return trimmed;
+}
 
 /**
  * Checks a create-product body. Returns the trimmed input, or undefined when the

@@ -189,3 +189,133 @@ describe("products table in the database", () => {
     ).toThrow(/UNIQUE/);
   });
 });
+
+describe("PATCH /products/:id", () => {
+  async function createMilk(app: Parameters<typeof request>[0], cookie: string) {
+    const res = await request(app).post("/products").set("Cookie", cookie).send(MILK);
+    return res.body as { id: number; name: string; sku: string; unit: string; stock: number };
+  }
+
+  it("renames a product and keeps sku, unit and stock", async () => {
+    const { app } = await setup();
+    const cookie = await login(app);
+    const milk = await createMilk(app, cookie);
+
+    const res = await request(app)
+      .patch(`/products/${milk.id}`)
+      .set("Cookie", cookie)
+      .send({ name: "Oat milk" });
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ ...milk, name: "Oat milk" });
+
+    const list = await request(app).get("/products").set("Cookie", cookie);
+    expect(list.body).toEqual([{ ...milk, name: "Oat milk" }]);
+  });
+
+  it("trims the name and accepts 120 characters", async () => {
+    const { app } = await setup();
+    const cookie = await login(app);
+    const milk = await createMilk(app, cookie);
+
+    const trimmed = await request(app)
+      .patch(`/products/${milk.id}`)
+      .set("Cookie", cookie)
+      .send({ name: "  Kefir  " });
+    expect(trimmed.status).toBe(200);
+    expect(trimmed.body.name).toBe("Kefir");
+
+    const long = await request(app)
+      .patch(`/products/${milk.id}`)
+      .set("Cookie", cookie)
+      .send({ name: "n".repeat(120) });
+    expect(long.status).toBe(200);
+  });
+
+  it.each([
+    ["a sku key", { name: "New", sku: "NEW-1" }],
+    ["a unit key", { name: "New", unit: "kg" }],
+    ["a stock key", { name: "New", stock: 5 }],
+    ["an unknown key", { name: "New", color: "white" }],
+    ["only a sku key", { sku: "NEW-1" }],
+    ["an empty body", {}],
+    ["an empty name", { name: "   " }],
+    ["a name over 120 characters", { name: "n".repeat(121) }],
+    ["a name that is not a string", { name: 5 }],
+    ["an array body", [{ name: "New" }]],
+  ])("answers 400 for %s and changes nothing", async (_label, body) => {
+    const { app } = await setup();
+    const cookie = await login(app);
+    const milk = await createMilk(app, cookie);
+
+    const res = await request(app).patch(`/products/${milk.id}`).set("Cookie", cookie).send(body);
+    expect(res.status).toBe(400);
+    expect(res.body).toEqual({ error: "bad_request" });
+
+    const list = await request(app).get("/products").set("Cookie", cookie);
+    expect(list.body).toEqual([milk]);
+  });
+
+  it.each(["abc", "0", "-1", "1.5", "01", "99999999999999999999"])(
+    "answers 400 for the invalid id %s and changes nothing",
+    async (id) => {
+      const { app } = await setup();
+      const cookie = await login(app);
+      const milk = await createMilk(app, cookie);
+      const res = await request(app)
+        .patch(`/products/${id}`)
+        .set("Cookie", cookie)
+        .send({ name: "New" });
+      expect(res.status).toBe(400);
+      expect(res.body).toEqual({ error: "bad_request" });
+      const list = await request(app).get("/products").set("Cookie", cookie);
+      expect(list.body).toEqual([milk]);
+    },
+  );
+
+  it("answers 400 for a malformed JSON body", async () => {
+    const { app } = await setup();
+    const cookie = await login(app);
+    const milk = await createMilk(app, cookie);
+    const res = await request(app)
+      .patch(`/products/${milk.id}`)
+      .set("Cookie", cookie)
+      .set("Content-Type", "application/json")
+      .send("{bad");
+    expect(res.status).toBe(400);
+    expect(res.body).toEqual({ error: "bad_request" });
+  });
+
+  it("answers 404 for an unknown product", async () => {
+    const { app } = await setup();
+    const cookie = await login(app);
+    const res = await request(app).patch("/products/999").set("Cookie", cookie).send({ name: "New" });
+    expect(res.status).toBe(404);
+    expect(res.body).toEqual({ error: "not_found" });
+  });
+
+  it("answers 401 without a session", async () => {
+    const { app } = await setup();
+    const res = await request(app).patch("/products/1").send({ name: "New" });
+    expect(res.status).toBe(401);
+    expect(res.body).toEqual({ error: "unauthorized" });
+  });
+
+  it("lets a storekeeper rename a product", async () => {
+    const { app } = await setup();
+    const adminCookie = await login(app);
+    const milk = await createMilk(app, adminCookie);
+    const password = "long-enough-password";
+    await request(app)
+      .post("/workers")
+      .set("Cookie", adminCookie)
+      .send({ username: "Anna", password, role: "storekeeper" });
+    const cookie = await login(app, { username: "Anna", password });
+
+    const res = await request(app)
+      .patch(`/products/${milk.id}`)
+      .set("Cookie", cookie)
+      .send({ name: "Oat milk" });
+    expect(res.status).toBe(200);
+    expect(res.body.name).toBe("Oat milk");
+  });
+});
