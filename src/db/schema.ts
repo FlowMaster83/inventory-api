@@ -4,7 +4,6 @@ import {
   integer,
   sqliteTable,
   text,
-  uniqueIndex,
 } from "drizzle-orm/sqlite-core";
 
 export const workers = sqliteTable(
@@ -12,13 +11,14 @@ export const workers = sqliteTable(
   {
     id: integer("id").primaryKey({ autoIncrement: true }),
     username: text("username").notNull(),
+    /** `username` in lower case. Computed in code, because SQLite `lower()` only knows ASCII. */
+    usernameLower: text("username_lower").notNull().unique(),
     passwordHash: text("password_hash").notNull(),
     role: text("role", { enum: ["admin", "storekeeper"] }).notNull(),
     active: integer("active", { mode: "boolean" }).notNull().default(true),
     createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
   },
   (t) => [
-    uniqueIndex("workers_username_lower_unique").on(sql`lower(${t.username})`),
     check("workers_role_check", sql`${t.role} in ('admin', 'storekeeper')`),
   ],
 );

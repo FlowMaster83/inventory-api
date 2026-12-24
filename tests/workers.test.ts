@@ -70,3 +70,21 @@ describe("createWorker", () => {
     ).rejects.toMatchObject({ code: "invalid_role" });
   });
 });
+
+describe("createWorker with non-ASCII usernames", () => {
+  it("refuses a taken Cyrillic username in any letter case", async () => {
+    const db = freshDb();
+    await createWorker(db, {
+      username: "Іван",
+      password: "long-enough-password",
+      role: "storekeeper",
+    });
+    await expect(
+      createWorker(db, {
+        username: "іВАН",
+        password: "long-enough-password",
+        role: "storekeeper",
+      }),
+    ).rejects.toMatchObject({ code: "username_taken" });
+  });
+});

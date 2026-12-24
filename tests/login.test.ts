@@ -143,3 +143,19 @@ describe("sessions created by login", () => {
     expect(adminRows[0]!.expiresAt.getTime()).toBeGreaterThan(now.getTime());
   });
 });
+
+describe("POST /auth/login with a Cyrillic username", () => {
+  it("matches the username ignoring letter case", async () => {
+    const { app, db } = await setup();
+    await createWorker(db, {
+      username: "Іван",
+      password: "long-enough-password",
+      role: "storekeeper",
+    });
+    const res = await request(app)
+      .post("/auth/login")
+      .send({ username: "іВАН", password: "long-enough-password" });
+    expect(res.status).toBe(200);
+    expect(res.body.username).toBe("Іван");
+  });
+});

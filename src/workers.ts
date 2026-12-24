@@ -1,4 +1,4 @@
-import { sql } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import type { Db } from "./db/client.js";
 import { workers } from "./db/schema.js";
 import { MIN_PASSWORD_LENGTH, hashPassword } from "./auth/password.js";
@@ -63,6 +63,7 @@ export async function createWorker(
       .insert(workers)
       .values({
         username: input.username,
+        usernameLower: input.username.toLowerCase(),
         passwordHash,
         role: input.role,
         createdAt: now(),
@@ -87,6 +88,6 @@ export function findWorkerByUsername(db: Db, username: string) {
   return db
     .select()
     .from(workers)
-    .where(sql`lower(${workers.username}) = lower(${username})`)
+    .where(eq(workers.usernameLower, username.toLowerCase()))
     .get();
 }
