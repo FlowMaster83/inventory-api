@@ -7,7 +7,13 @@ import {
   parseRename,
   renameProduct,
 } from "../products.js";
-import { parseQuantityMilli, recordReceipt, recordWriteoff } from "../stock.js";
+import {
+  listMovements,
+  parseHistoryQuery,
+  parseQuantityMilli,
+  recordReceipt,
+  recordWriteoff,
+} from "../stock.js";
 
 export interface ProductsOptions {
   now: () => Date;
@@ -84,6 +90,22 @@ export function productsRouter(db: Db, options: ProductsOptions): Router {
       return;
     }
     res.status(201).json(result);
+  });
+
+  router.get("/products/:id/movements", (req, res) => {
+    const rawId = req.params.id;
+    const id = Number(rawId);
+    const query = parseHistoryQuery(req.query);
+    if (!/^[1-9]\d*$/.test(rawId) || !Number.isSafeInteger(id) || !query) {
+      res.status(400).json({ error: "bad_request" });
+      return;
+    }
+    const page = listMovements(db, id, query.limit, query.before);
+    if (page === "not_found") {
+      res.status(404).json({ error: "not_found" });
+      return;
+    }
+    res.json(page);
   });
 
   return router;

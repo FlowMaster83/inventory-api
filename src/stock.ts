@@ -1,6 +1,6 @@
-import { and, eq, gte, sql } from "drizzle-orm";
+import { and, desc, eq, gte, lt, sql } from "drizzle-orm";
 import type { Db } from "./db/client.js";
-import { products, stockMovements } from "./db/schema.js";
+import { products, stockMovements, workers } from "./db/schema.js";
 import type { WorkerView } from "./workers.js";
 
 const MAX_QUANTITY = 1_000_000;
@@ -119,4 +119,75 @@ export function recordWriteoff(
       createdAt: row!.createdAt.toISOString(),
     };
   });
+}
+
+const DEFAULT_PAGE_SIZE = 50;
+const MAX_PAGE_SIZE = 200;
+
+/**
+ * Reads `limit` and `before` from a query. Each must be a single string with a
+ * positive integer; `limit` is at most 200. Returns undefined for a bad value.
+ */
+export function parseHistoryQuery(
+  query: Record<string, unknown>,
+): { limit: number; before: number | undefined } | undefined {
+  const parse = (value: unknown): number | undefined | null => {
+    if (value === undefined) return undefined;
+    if (typeof value !== "string" || !/^[1-9]\d*$/.test(value)) return null;
+    const n = Number(value);
+    return Number.isSafeInteger(n) ? n : null;
+  };
+  const limit = parse(query.limit);
+  const before = parse(query.before);
+  if (limit === null || before === null) return undefined;
+  if (limit !== undefined && limit > MAX_PAGE_SIZE) return undefined;
+  return { limit: limit ?? DEFAULT_PAGE_SIZE, before };
+}
+
+/**
+ * One page of the movements of a product, newest first (by id). `nextBefore` is
+ * the id of the last item when more items exist, otherwise null. Returns
+ * "not_found" when no product has this id.
+ */
+export function listMovements(
+  db: Db,
+  productId: number,
+  limit: number,
+  before: number | undefined,
+): { items: MovementView[]; nextBefore: number | null } | "not_found" {
+  const exists = db
+    .select({ id: products.id })
+    .from(products)
+    .where(eq(products.id, productId))
+    .get();
+  if (!exists) return "not_found";
+  const rows = db
+    .select({
+      id: stockMovements.id,
+      type: stockMovements.type,
+      quantityMilli: stockMovements.quantityMilli,
+      createdAt: stockMovements.createdAt,
+      workerId: workers.id,
+      username: workers.username,
+    })
+    .from(stockMovements)
+    .innerJoin(workers, eq(workers.id, stockMovements.workerId))
+    .where(
+      and(
+        eq(stockMovements.productId, productId),
+        before === undefined ? undefined : lt(stockMovements.id, before),
+      ),
+    )
+    .orderBy(desc(stockMovements.id))
+    .limit(limit + 1)
+    .all();
+  const items = rows.slice(0, limit).map((row) => ({
+    id: row.id,
+    productId,
+    type: row.type,
+    quantity: row.quantityMilli / 1000,
+    worker: { id: row.workerId, username: row.username },
+    createdAt: row.createdAt.toISOString(),
+  }));
+  return { items, nextBefore: rows.length > limit ? items[items.length - 1]!.id : null };
 }
