@@ -75,6 +75,20 @@ describe("POST /workers/:id/deactivate", () => {
     expect((await request(app).post(url).set("Cookie", adminCookie)).status).toBe(204);
   });
 
+  it("refuses an admin who deactivates themselves and keeps their session", async () => {
+    const { app, db, adminCookie } = await setupWithAnna();
+    const me = await request(app).get("/auth/me").set("Cookie", adminCookie);
+
+    const res = await request(app)
+      .post(`/workers/${me.body.id}/deactivate`)
+      .set("Cookie", adminCookie);
+    expect(res.status).toBe(409);
+    expect(res.body).toEqual({ error: "cannot_deactivate_self" });
+
+    expect((await request(app).get("/auth/me").set("Cookie", adminCookie)).status).toBe(200);
+    expect(db.select().from(workers).all().find((w) => w.id === me.body.id)?.active).toBe(true);
+  });
+
   it("answers 403 to a storekeeper", async () => {
     const { app, annaId } = await setupWithAnna();
     const annaCookie = await login(app, ANNA);

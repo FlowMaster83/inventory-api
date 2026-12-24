@@ -49,6 +49,10 @@ export function workersRouter(db: Db, options: WorkersOptions): Router {
 
   router.post("/workers/:id/deactivate", requireRole("admin"), (req, res) => {
     const id = req.params.id;
+    if (typeof id === "string" && req.worker?.id === Number(id)) {
+      res.status(409).json({ error: "cannot_deactivate_self" });
+      return;
+    }
     if (typeof id !== "string" || !/^\d+$/.test(id) || !deactivateWorker(db, Number(id))) {
       res.status(404).json({ error: "not_found" });
       return;
