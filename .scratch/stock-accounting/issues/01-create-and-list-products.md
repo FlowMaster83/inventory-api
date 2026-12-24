@@ -4,7 +4,7 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** done
 
 Spec: `.scratch/stock-accounting/spec.md`. Terms: Product, SKU, Unit, Stock in `GLOSSARY.md`. Data decisions: ADR-0004.
 
